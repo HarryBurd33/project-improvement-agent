@@ -39,7 +39,7 @@ For hosts without a supported trace, record available native receipts/user obser
 - Thirteen recorded successful commands and a bound claim of fourteen: fail. Correct claim thirteen: pass on a complete valid trace.
 - No clock events and a claimed exact collection time: unsupported; fail the asserted claim.
 - Valid zero failures or a valid bound duration of zero: preserve zero.
-- Duplicate completion IDs, malformed JSON, wrong types or stale report/trace hashes: reject.
+- Duplicate completion IDs, item types changing within a lifecycle, malformed JSON, wrong types or stale report/trace hashes: reject.
 - Truncated or failed turns: incomplete/failed evidence, not a complete audit.
 - A passing receipt checker does not prove recommendation quality, source access beyond the trace, desktop GUI selection or authorization.
 

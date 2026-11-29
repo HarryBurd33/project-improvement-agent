@@ -3,6 +3,29 @@
   "project_id": "project-improvement-agent",
   "resources": [
     {
+      "id": "history-source-checkout",
+      "purpose": "Preserve the history inspector's exact released engine source bytes across Git checkouts",
+      "kind": "reference",
+      "location": ".gitattributes",
+      "version": "1.14.0",
+      "input_contract": "Clean Git checkout with arbitrary core.autocrlf setting",
+      "output_contract": "LF bytes for the pinned history reader and walker",
+      "dependencies": [],
+      "status": "validated",
+      "used_by": [
+        "step-05",
+        "check-05"
+      ],
+      "validation": {
+        "method": "CRLF-enabled Git checkout and committed-history inspection tests",
+        "evidence": [
+          "docs/validation.md"
+        ]
+      },
+      "replaces": null,
+      "reuse_decision": "Preserve reviewed source hashes without changing the inspector or trusted producer records."
+    },
+    {
       "id": "release-resource-1",
       "purpose": "Reusable release .github/workflows/tests.yml",
       "kind": "reference",
