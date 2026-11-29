@@ -8,6 +8,8 @@ The local Python standard-library suite covers inventory versus actual assessmen
 
 Run `python3 -B -m unittest discover -s tests -v`. The release run and any limitations are recorded below. Fixtures supply deliberate facts and do not establish real project behavior.
 
+The checkout portability check used Git with `core.autocrlf=true` on macOS. Before the Git attributes were added, committed history inspection rejected the converted reader and walker as an unsupported engine. The temporary install, inventory validator, and Python suite passed after the checkout preserved those scripts' original LF bytes. The trusted source digests are unchanged.
+
 ## Bounded Phase 1 live observations
 
 The construction pilot inventoried 34 returned project entries, initially assessed three, and reviewed two in depth using selected local materials. Ten inspected source files had matching before/after SHA256 hashes. The third selected project lacked inspected learner feedback and was not counted as reviewed in depth. Native recent-chat and connected search results were metadata only unless an examined boundary was explicitly recorded. Provider searches and partial listings did not establish global account coverage. The private inventory, report, source identities and raw receipts are excluded from the repository.

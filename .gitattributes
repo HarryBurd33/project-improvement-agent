@@ -1,0 +1,3 @@
+# The history inspector verifies these exact released source bytes.
+/skills/project-improvement-agent/scripts/read_history.py text eol=lf
+/skills/project-improvement-agent/scripts/walk_history.py text eol=lf

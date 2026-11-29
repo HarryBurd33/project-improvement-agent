@@ -10,7 +10,7 @@ SKILL=ROOT/'skills/project-improvement-agent'
 
 
 def files():
-    patterns=['README.md','LICENSE','NOTICE','.gitignore','.github/workflows/*.yml',
+    patterns=['README.md','LICENSE','NOTICE','.gitattributes','.gitignore','.github/workflows/*.yml',
               'docs/*.md','docs/*.json','examples/*.md','scripts/*.py','tests/*.py','tests/*.json',
               'skills/project-improvement-agent/**/*','toolbox/index.json']
     return sorted({f for pattern in patterns for f in ROOT.glob(pattern)
