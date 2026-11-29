@@ -126,6 +126,7 @@ def read_trace(path):
     first = second = last = None
     threads = starts = terminals = 0
     error = missing_exit = False
+    item_types = {}
     completed_ids = set()
     pending_commands = set()
 
@@ -176,16 +177,19 @@ def read_trace(path):
                 ):
                     raise InvalidInput(f"{label}: expected a nonempty item ID.")
 
+                if item_id is not None:
+                    if item_types.setdefault(item_id, item_kind) != item_kind:
+                        raise InvalidInput(f"{label}: item type changes across lifecycle events.")
+                    if item_id in completed_ids:
+                        if kind == "item.completed":
+                            raise InvalidInput(f"{label}: duplicate completed item ID.")
+                        raise InvalidInput(f"{label}: item lifecycle event follows its completion.")
+                    if kind == "item.completed":
+                        completed_ids.add(item_id)
                 if kind != "item.completed":
                     if is_command:
-                        if item_id in completed_ids:
-                            raise InvalidInput(f"{label}: command lifecycle event follows its completion.")
                         pending_commands.add(item_id)
                     continue
-                if item_id is not None:
-                    if item_id in completed_ids:
-                        raise InvalidInput(f"{label}: duplicate completed item ID.")
-                    completed_ids.add(item_id)
                 if not is_command:
                     continue
 

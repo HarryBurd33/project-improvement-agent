@@ -94,6 +94,13 @@ class ReceiptTests(unittest.TestCase):
         self.assertEqual(result["status"], "passed")
         self.assertEqual(result["claim_checks"]["recorded_shell_calls"], "matched")
 
+    def test_item_type_is_stable_across_lifecycle_events(self):
+        message = {"type": "item.started", "item": {"id": "item-0", "type": "agent_message"}}
+        self.write_trace([message, command("item-0")])
+        result = self.cli(code=2)
+        self.assertIn("item type changes", result["errors"][0])
+        self.assertIsNone(result["facts"]["recorded_shell_calls"]["value"])
+
     def test_absent_or_unrecognized_events_do_not_prove_other_counts_or_time(self):
         self.write_trace([
             command("c"),
