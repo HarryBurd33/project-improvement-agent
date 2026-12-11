@@ -41,6 +41,10 @@ def nonempty(value):
     return isinstance(value, str) and bool(value.strip())
 
 
+def versioned(value):
+    return nonempty(value) or type(value) is int
+
+
 def stable(kind, identity):
     need(nonempty(identity), 'stable native identity required')
     return kind + '-' + hashlib.sha256(identity.encode()).hexdigest()[:20]
@@ -122,8 +126,10 @@ class Store:
     def start(self, mode=None, owner='', checks=None, limits=None, scope=None):
         need(mode in (None, 'broad', 'comprehensive', 'focused'), 'invalid mode')
         need(nonempty(owner), 'current owner required')
-        need(checks and all(nonempty(c.get('id')) and nonempty(c.get('expected')) and
+        need(isinstance(checks, list) and checks and all(isinstance(c, dict) and
+                           nonempty(c.get('id')) and nonempty(c.get('expected')) and
                            nonempty(c.get('method')) for c in checks), 'freeze checks before run')
+        need(len({c['id'] for c in checks}) == len(checks), 'frozen check IDs must be unique')
         with self.transaction() as d:
             need(d['active'] is None, 'active run exists; reconcile exact owner/token, never steal')
             if mode is None:
@@ -134,18 +140,16 @@ class Store:
                 need(isinstance(scope, dict) and nonempty(scope.get('chat')) and
                      nonempty(scope.get('basis')), 'focused scope needs current chat and identity basis')
                 need(scope.get('project') is None or nonempty(scope['project']), 'invalid project identity')
+            run_id = str(uuid.uuid4())
             selection = dict(mode=mode, scope=scope)
             for pid, project in d['projects'].items():
                 if not in_scope(d, selection, pid):
                     continue
-                if project['status'] == 'deep' and any(
-                    d['materials'][d['evidence'][eid]['material']]['version'] is None
-                    for rev in project['reviews'][-1:] for eid in rev['evidence']):
-                    project['status'] = 'needs_recheck'
+                invalidate_review(d, project, run_id)
             for finding in d['findings'].values():
                 if not in_scope(d, selection, finding['project']):
                     continue
-                if any(d['materials'][d['evidence'][eid]['material']]['version'] is None for eid in finding['evidence']):
+                if not all(fresh(d, eid, run_id) for eid in finding['evidence']):
                     finding['stale'] = True
             bounds = dict(LIMITS)
             if limits:
@@ -153,7 +157,7 @@ class Store:
                 need(all(type(x) is int and x > 0 for x in limits.values()), 'finite positive limits required')
                 need(all(x <= LIMITS[k] for k, x in limits.items()), 'helper limits may only be lowered')
                 bounds.update(limits)
-            r = dict(id=str(uuid.uuid4()), token=str(uuid.uuid4()), owner=owner, mode=mode,
+            r = dict(id=run_id, token=str(uuid.uuid4()), owner=owner, mode=mode,
                      started=now(), epoch=time.time(), limits=bounds, used=dict.fromkeys(bounds, 0),
                      checks=[dict(c, status='not_run', evidence=[], observed=None) for c in checks],
                      status='active', scope=copy.deepcopy(scope), baseline={k:dict(revision=v['revision'],decision=v['decision']) for k,v in d['findings'].items() if in_scope(d, selection, v['project'])}, events=[])
@@ -186,7 +190,9 @@ class Store:
                 need(x.get('status') in ('passed', 'failed', 'partial', 'blocked', 'not_run'), 'invalid result')
                 need(nonempty(x.get('observed')), 'actual observation required')
                 need(isinstance(x.get('evidence'), list), 'evidence list required')
-                need(x['status'] != 'passed' or bool(x['evidence']), 'pass requires evidence')
+                need(x['status'] != 'passed' or (x['evidence'] and all(
+                    nonempty(item) or (isinstance(item, dict) and item) for item in x['evidence'])),
+                    'pass requires evidence')
                 c.update({k:x[k] for k in ('status', 'evidence', 'observed')})
             r.update(status='finished', finished=now(), reason=reason,
                      next_action=next_action, verification=verification)
@@ -241,8 +247,13 @@ def apply(d, r, e):
         need(e['discovery'] in ('complete', 'partial', 'blocked', 'unknown'), 'invalid discovery')
         need(nonempty(e['scope']) and nonempty(e['limits']), 'source boundary and limitations required')
         sid = stable('source', e['identity'])
+        prior = d['sources'].get(sid, {})
+        cursor = e.get('cursor')
+        if ('cursor' not in e and prior.get('scope') == e['scope']
+                and e['discovery'] in ('blocked', 'unknown')):
+            cursor = prior.get('cursor')
         d['sources'][sid] = dict(identity=e['identity'], scope=e['scope'], discovery=e['discovery'],
-            limits=e['limits'], cursor=e.get('cursor'), observed_at=now(), run=r['id'])
+            limits=e['limits'], cursor=cursor, observed_at=now(), run=r['id'])
         return sid
     if op == 'project':
         pid = canonical(d, stable('project', e['identity']))
@@ -263,24 +274,28 @@ def apply(d, r, e):
         m = dict(identity=e['identity'], source=e['source'], locator=e['locator'],
                  version=e.get('version'), observed_at=now(), run=r['id'], observation_id=str(uuid.uuid4()))
         need(nonempty(m['locator']), 'material locator required')
+        need(m['version'] is None or versioned(m['version']), 'use a content hash, provider revision or null')
+        d['materials'][mid] = m
         if old and (old['version'] != m['version'] or m['version'] is None):
             for pid, p in d['projects'].items():
                 if not in_scope(d, r, pid):
                     continue
-                if any(d['evidence'][eid]['material'] == mid for rev in p['reviews'] for eid in rev['evidence']):
-                    p['status'] = 'needs_recheck'
+                invalidate_review(d, p, r['id'])
             for f in d['findings'].values():
                 if not in_scope(d, r, f['project']):
                     continue
                 if any(d['evidence'][eid]['material'] == mid for eid in f['evidence']):
                     f['stale'] = True
-        d['materials'][mid] = m
         return mid
     if op == 'evidence':
         need(e['project'] in d['projects'] and e['material'] in d['materials'], 'known project/material required')
         need(nonempty(e['location']) and nonempty(e['observation']), 'actual examined boundary and observation required')
         m = d['materials'][e['material']]
-        eid = stable('evidence', json.dumps([e['project'], e['material'], m['version'], e['location'], e['observation'], e.get('role', 'artifact'), r['id']]))
+        identity = [e['project'], e['material'], m['version'], e['location'], e['observation'],
+                    e.get('role', 'artifact'), r['id']]
+        if not versioned(m['version']):
+            identity.append(m['observation_id'])  # Never rewrite an earlier unversioned read.
+        eid = stable('evidence', json.dumps(identity))
         r['used']['materials'] += int(not any(v['material'] == e['material'] and v['run'] == r['id'] for v in d['evidence'].values()))
         role = e.get('role', 'artifact')
         need(role in ('user', 'assistant', 'artifact', 'acceptance', 'installation', 'release'), 'invalid evidence role')
@@ -290,16 +305,16 @@ def apply(d, r, e):
     if op in ('assess', 'review'):
         p = d['projects'][e['project']]
         ids = e['evidence']
-        need(ids and all(x in d['evidence'] and d['evidence'][x]['project'] == e['project'] for x in ids), 'examined project evidence required')
+        need(isinstance(ids, list) and ids and all(x in d['evidence'] and d['evidence'][x]['project'] == e['project'] for x in ids), 'examined project evidence required')
         need(nonempty(e['conclusion']), 'reasoned conclusion required')
+        need(all(fresh(d, x, r['id']) for x in ids), 'stale evidence cannot establish assessment or depth')
         if op == 'assess':
             p['assessment'] = dict(conclusion=e['conclusion'], evidence=ids, at=now())
-            if p['status'] == 'inventoried':
+            if p['status'] == 'inventoried' or (p['status'] == 'needs_recheck' and not p['reviews']):
                 p['status'] = 'assessed'
         else:
             facets = e['facets']
             need(all(k in facets and facets[k] and set(facets[k]) <= set(ids) for k in FACETS[p['type']]), 'all type depth facets require examined evidence')
-            need(all(fresh(d, x, r['id']) for x in ids), 'stale evidence cannot close depth review')
             need(nonempty(e['next_action']) and isinstance(e['questions'], list), 'next action and outstanding questions required')
             r['used']['deep_reviews'] += 1
             p['reviews'].append(dict(evidence=ids, facets=facets, conclusion=e['conclusion'], at=now(), run=r['id']))
@@ -318,7 +333,7 @@ def apply(d, r, e):
         need(all(type(x) is int and 0 <= x <= 3 for x in scores.values()), 'ranking estimates must be 0..3')
         fid = next((key for key,value in d['findings'].items() if value['project']==e['project'] and value['key']==e['key']),stable('finding', e['project'] + ':' + e['key']))
         previous = d['findings'].get(fid)
-        evidence_signature = sorted(json.dumps({k:d['evidence'][eid][k] for k in ('material','version','location','observation')},sort_keys=True) for eid in e['evidence'])
+        evidence_signature = sorted({json.dumps({k:d['evidence'][eid][k] for k in ('material','version','location','observation')},sort_keys=True) for eid in e['evidence']})
         content = {k:v for k,v in e.items() if k not in ('op','evidence','reopen_reason')}
         content['evidence_signature'] = evidence_signature
         revision = hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()
@@ -328,9 +343,15 @@ def apply(d, r, e):
                  at=now(), run=r['id'], decision='proposed', history=[])
         if previous:
             f['decision'], f['history'] = previous['decision'], previous['history']
-            if (f['decision'] in ('rejected','resolved') and evidence_signature != previous.get('evidence_signature') and nonempty(e.get('reopen_reason'))):
+            # Compare with the evidence at the decision, not the last ingestion.
+            # Removing, repeating and then restoring records is not new support.
+            if f['decision'] in ('rejected', 'resolved'):
+                f['decision_signature'] = previous.get('decision_signature', previous.get('evidence_signature', []))
+            if (f['decision'] in ('rejected','resolved') and not f['stale']
+                    and set(evidence_signature).difference(f['decision_signature']) and nonempty(e.get('reopen_reason'))):
                 f['history'].append(dict(decision='reopened',at=now(),reason=e['reopen_reason'],previous=f['decision']))
                 f['decision']='proposed'
+                del f['decision_signature']
         f['score'] = sum(scores[k]*w for k,w in dict(benefit=3,relevance=2,evidence=2,urgency=1,effort=-1,risk=-1).items())
         d['findings'][fid] = f
         return fid
@@ -342,6 +363,10 @@ def apply(d, r, e):
             need(e.get('evidence') and all(x in d['evidence'] and d['evidence'][x]['project']==f['project'] and fresh(d,x,r['id']) for x in e['evidence']), 'resolution requires fresh project verification evidence')
         f['history'].append(dict(decision=e['decision'],reason=e['reason'],source=e['source'],evidence=e.get('evidence',[]),at=now()))
         f['decision']=e['decision']
+        if f['decision'] in ('rejected', 'resolved'):
+            f['decision_signature'] = f.get('evidence_signature', [])
+        else:
+            f.pop('decision_signature', None)
         return e['finding']
     if op == 'association':
         a,b=canonical(d,e['left']),canonical(d,e['right'])
@@ -424,8 +449,20 @@ def material_in_scope(d, run, mid):
 def fresh(d, eid, run):
     ev = d['evidence'][eid]
     m = d['materials'][ev['material']]
-    return ev['version'] == m['version'] and (m['version'] is not None or (
+    return ev['version'] == m['version'] and (versioned(m['version']) or (
         ev['run'] == run and ev.get('material_observation') == m.get('observation_id')))
+
+
+def invalidate_review(d, project, run):
+    """Keep historical readings and explicit blockers, recheck only the current assessment/review."""
+    if project['status'] == 'deep':
+        record = project['reviews'][-1] if project['reviews'] else None
+    elif project['status'] == 'assessed':
+        record = project['assessment']
+    else:
+        return
+    if not record or not all(fresh(d, eid, run) for eid in record['evidence']):
+        project['status'] = 'needs_recheck'
 
 
 def requirement(d, r, e):
@@ -448,6 +485,8 @@ def requirement(d, r, e):
             need(any(d['evidence'][x].get('role') in roles for x in ids), 'original evidence role required: ' + str(roles))
 
     refs(e.get('origins'), roles=('user',) if kind in ('user_request', 'accepted_change') else None)
+    alias = next((k for k, v in ledger.items() if v['project'] == pid and e['key'] in v.get('aliases', [])), None)
+    need(alias is None, 'use canonical requirement key for known duplicate')
     if e.get('duplicate_of'):
         target = e['duplicate_of']
         need(target in ledger and target != rid and ledger[target]['project'] == pid and
@@ -459,27 +498,42 @@ def requirement(d, r, e):
         row.setdefault('aliases', []).append(e['key'])
         row['history'].append(dict(at=now(), duplicate_key=e['key'], reason=e['duplicate_reason'], origins=e['origins']))
         return target
-    alias = next((k for k, v in ledger.items() if v['project'] == pid and e['key'] in v.get('aliases', [])), None)
-    need(alias is None, 'use canonical requirement key for known duplicate')
     for field in ('title', 'coverage', 'next_check'):
         need(nonempty(e.get(field)), 'requirement needs ' + field)
     refs(e.get('evidence'), current=True)
     disposition = e.get('disposition', 'active')
     need(disposition in ('active',) + HOLDS, 'invalid requirement disposition')
     decision = e.get('decision_evidence', [])
+    need(isinstance(decision, list), 'decision evidence must be a list')
     if decision:
         refs(decision, current=True, roles=('user',))
+
+    def require_new_decision(previous, message):
+        # Evidence IDs change across runs, but the originating user turn does not.
+        def turns(ids):
+            return {(ev['material'], ev['location']) for ev in (d['evidence'][eid] for eid in ids)
+                    if ev.get('role') == 'user'}
+        known = turns(previous['origins'] + previous.get('decision_evidence', []))
+        for item in previous['history']:
+            known.update(turns(item.get('decision_evidence', [])))
+        need(nonempty(e.get('decision_reason')) and turns(decision) - known, message)
+
     if disposition in HOLDS:
         need(bool(decision) or (old and old['disposition'] == disposition), 'hold needs user evidence')
     if old and old['disposition'] in HOLDS and disposition != old['disposition']:
-        need(bool(decision) and nonempty(e.get('decision_reason')) and
-             set(decision) != set(old.get('decision_evidence', [])), 'hold change needs a new explicit user decision')
+        require_new_decision(old, 'hold change needs a new explicit user decision')
     if old:
         need(kind == old['kind'] or (kind == 'accepted_change' and bool(decision)), 'kind change needs user acceptance')
     supersedes = e.get('supersedes', [])
     need(isinstance(supersedes, list) and all(x in ledger and x != rid and ledger[x]['project'] == pid for x in supersedes), 'invalid supersession links')
-    if supersedes:
+    prior_links = (old or {}).get('supersedes', [])
+    supersedes = list(dict.fromkeys(prior_links + supersedes))
+    new_links = [x for x in supersedes if x not in prior_links]
+    if new_links:
         need(bool(decision), 'supersession needs correction evidence')
+        for target in new_links:
+            if ledger[target]['disposition'] in HOLDS:
+                require_new_decision(ledger[target], 'superseding a hold needs a new explicit user decision')
         pending = list(supersedes); seen = set()
         while pending:
             ancestor = pending.pop()
@@ -488,17 +542,22 @@ def requirement(d, r, e):
                 seen.add(ancestor); pending.extend(ledger[ancestor].get('supersedes', []))
     layers = e.get('layers', {})
     need(set(layers) == {'source', 'installation', 'release'}, 'source/install/release must be separate')
-    required = e.get('required_layers', ['source'])
+    prior_layers = (old or {}).get('required_layers', ['source'])
+    required = e.get('required_layers', prior_layers)
     need(isinstance(required, list) and 'source' in required and set(required) <= set(layers), 'source and requested delivery layers needed')
+    if set(prior_layers) - set(required):
+        require_new_decision(old, 'reducing required delivery layers needs a new explicit user decision')
     for name, layer in layers.items():
         need(layer.get('status') in LAYER_STATES and nonempty(layer.get('observed')), 'layer status and observation required')
-        if layer['status'] != 'unknown':
+        if layer['status'] != 'unknown' or layer.get('evidence', []) != []:
             refs(layer.get('evidence'), current=True)
         if layer['status'] == 'not started':
             need(layer.get('absence_established') is True, 'absence needs a discriminating inspection; otherwise use unknown')
         if layer['status'] == 'verified complete':
             refs(layer.get('verification'), current=True,
                  roles=('acceptance',) if name == 'source' else (name,))
+        elif layer.get('verification', []) != []:
+            refs(layer['verification'], current=True)
     states = [layers[k]['status'] for k in required]
     if disposition in HOLDS:
         status = disposition
@@ -522,17 +581,24 @@ def requirement(d, r, e):
         need(isinstance(action.get('prompt'), dict) and all(nonempty(action['prompt'].get(k)) for k in PROMPT_FIELDS), 'standalone implementation prompt required')
     history = copy.deepcopy(old['history']) if old else []
     if old:
-        history.append({k:copy.deepcopy(old[k]) for k in ('status', 'disposition', 'layers', 'origins', 'evidence', 'run')})
+        history.append({k:copy.deepcopy(old[k]) for k in ('status', 'disposition', 'layers', 'origins',
+                        'evidence', 'run', 'required_layers', 'decision_evidence', 'decision_reason',
+                        'superseded_by', 'supersedes') if k in old})
     row = {k:copy.deepcopy(e[k]) for k in ('project', 'key', 'kind', 'title', 'origins', 'evidence', 'coverage', 'next_check')}
     row.update(status=status, disposition=disposition, layers=layers, required_layers=required, action=action,
                history=history, supersedes=supersedes, decision_evidence=decision or (old or {}).get('decision_evidence', []),
                aliases=(old or {}).get('aliases', []), run=r['id'], at=now())
     if old:
         row['origins'] = list(dict.fromkeys(old['origins'] + row['origins']))
+        if disposition == 'superseded' and old.get('superseded_by'):
+            row['superseded_by'] = old['superseded_by']
+    if nonempty(e.get('decision_reason')):
+        row['decision_reason'] = e['decision_reason']
     ledger[rid] = row
-    for previous in supersedes:
+    for previous in new_links:
         other = ledger[previous]
-        other['history'].append(dict(at=now(), status=other['status'], superseded_by=rid, evidence=decision))
+        other['history'].append(dict(at=now(), status=other['status'], superseded_by=rid, evidence=decision,
+                                     decision_evidence=other.get('decision_evidence', [])))
         other.update(status='superseded', disposition='superseded', decision_evidence=decision, superseded_by=rid)
     return rid
 
@@ -576,7 +642,12 @@ def requirement_report(d):
         display = row['status'] if not stale or row['disposition'] in HOLDS else 'unknown (reinspection needed; saved ' + row['status'] + ')'
         lines += ['', '### ' + rid + ': ' + row['title'], 'Kind: ' + row['kind'] + '; status: ' + display,
                   'Coverage: ' + row['coverage'], 'Next discriminating check: ' + row['next_check'],
+                  'Required layers: ' + json.dumps(row.get('required_layers', ['source'])),
                   'Layers: ' + json.dumps(row['layers']), 'Supersession: ' + json.dumps(row.get('supersedes', []))]
+        if row.get('superseded_by'):
+            lines.append('Superseded by: ' + row['superseded_by'])
+        if row.get('decision_reason'):
+            lines.append('Decision reason: ' + row['decision_reason'])
         for eid in dict.fromkeys(row['origins'] + row.get('decision_evidence', []) + current_ids):
             ev = d['evidence'][eid]; m = d['materials'][ev['material']]
             lines += ['Evidence ' + eid + ': ' + m['locator'] + ' ' + ev['location'] +
@@ -618,6 +689,21 @@ def summary(d):
         category='resolved' if f['decision']=='resolved' and (not old or old['decision']!='resolved') else 'new' if not old else 'changed' if old['revision']!=f['revision'] or old['decision']!=f['decision'] else 'unchanged'
         changes[category].append(fid)
     discovery_gaps=[k for k,v in sources.items() if v['discovery']!='complete']
+    carried_sources = [k for k, v in sources.items() if v['run'] != latest.get('id')]
+    outstanding_checks = [c['id'] for c in latest.get('checks', []) if c['status'] != 'passed']
+    completion = ['Depth criteria met for discovered inventory at recorded evidence dates'
+                  if ps and not remaining else 'Partial discovered-inventory review']
+    if not sources:
+        completion.append('no source coverage recorded')
+    elif discovery_gaps:
+        completion.append('discovery gaps remain')
+    else:
+        completion.append('complete only for recorded source scopes')
+    if carried_sources:
+        completion.append('source observations carried over from prior runs')
+    if outstanding_checks:
+        completion.append('checks outstanding')
+    completion.append('total portfolio population unknown')
     active = {k:v for k,v in d['active'].items() if k != 'token'} if d['active'] else None
     if focused and active:
         # A schema-1 run saved by an older helper may have a portfolio-wide baseline/log.
@@ -626,15 +712,16 @@ def summary(d):
     next_action = (latest.get('next_action', 'Continue the current focused run') if focused else
                    d['runs'][-1]['next_action'] if d['runs'] else 'Start a bounded manual run')
     return dict(observed_at=now(), projects=len(ps), inventoried_only=sum(p['status']=='inventoried' for p in ps.values()),
-        assessed=sum(p['assessment'] is not None for p in ps.values()),
+        assessed=sum(p['assessment'] is not None and all(fresh(d, eid, latest.get('id'))
+                     for eid in p['assessment']['evidence']) for p in ps.values()),
         deep=sum(p['status']=='deep' for p in ps.values()),
         blocked=[k for k,p in ps.items() if p['status']=='blocked'],
         remaining=remaining, sources=sources, discovery_gaps=discovery_gaps,
         uncertain_associations=[x for x in d['associations'] if x['certainty']=='uncertain' and
                                 all(in_scope(d, latest, pid) for pid in (x['left'], x['right']))],changes=changes,
         depth_complete_for_discovered=bool(ps) and not remaining,
-        active=active, next_action=next_action,
-        completion=('Depth criteria met for discovered inventory at recorded evidence dates; ' if ps and not remaining else 'Partial discovered-inventory review; ')+('discovery gaps remain; ' if discovery_gaps else 'complete only for recorded source scopes; ')+'total portfolio population unknown')
+        active=active, next_action=next_action, outstanding_checks=outstanding_checks,
+        sources_not_reobserved=carried_sources, completion='; '.join(completion))
 
 
 def report(d):
@@ -651,6 +738,8 @@ def report(d):
                   'Project: ' + d['projects'][f['project']]['title'] + ' ('+f['project']+')',
                   f['kind'] + '; confidence ' + f['confidence'] + '; score ' + str(f['score']),
                   'Ranking: ' + f['ranking_reason']]
+        if f['history'] and f['history'][-1]['decision'] in ('reopened', 'proposed'):
+            lines.append('Reconsideration: ' + f['history'][-1]['reason'])
         for field in ('improvement','benefit','effort','tradeoffs','dependencies','questions'):
             lines += [('Work estimate' if field == 'effort' else field.title()) + ': ' + prompt_value(f, field)]
         for eid in f['evidence']:
@@ -662,6 +751,8 @@ def report(d):
         if p.get('merged_into'):
             continue
         lines += [pid+' '+p['title']+': '+p['status']+'; next: '+p['next_action']]
+        if p['questions']:
+            lines.append('Outstanding questions or blockers: ' + json.dumps(p['questions'], ensure_ascii=False))
     lines += ['', '## Decisions and stale findings']
     for fid,f in d['findings'].items():
         if f['decision']!='proposed' or f['stale']:

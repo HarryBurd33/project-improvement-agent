@@ -4,6 +4,7 @@ import ast
 import json
 from pathlib import Path
 import re
+import subprocess
 
 ROOT=Path(__file__).resolve().parents[1]
 SKILL=ROOT/'skills/project-improvement-agent'
@@ -19,6 +20,12 @@ def files():
 
 def validate():
     errors=[];paths=files()
+    # Check the actual publishable index too. Globs alone can miss an unexpected
+    # top-level file. Exported source trees may lack a Git index.
+    if (ROOT/'.git').exists():
+        tracked=subprocess.check_output(['git','ls-files','-z'],cwd=ROOT).decode('utf-8')
+        extra=set(tracked.split('\0'))-{''}-{p.relative_to(ROOT).as_posix() for p in paths}
+        if extra: errors.append('unrecognized tracked paths: '+str(sorted(extra)))
     for f in paths:
         relative=f.relative_to(ROOT).as_posix()
         if f.is_symlink():errors.append('symlink: '+relative)
@@ -30,7 +37,7 @@ def validate():
             for target in re.findall(r'\]\(([^)]+)\)',text):
                 if '://' in target or target.startswith('#'):continue
                 target=target.split('#',1)[0]
-                if not (f.parent/target).is_file():errors.append('missing link '+relative+' -> '+target)
+                if not (f.parent/target).resolve().is_relative_to(ROOT) or not (f.parent/target).is_file():errors.append('missing link '+relative+' -> '+target)
     for root in (ROOT,SKILL):
         try:
             index=json.loads((root/'toolbox/index.json').read_text())
@@ -38,6 +45,12 @@ def validate():
             errors.append('unreadable inventory at '+root.name+': '+str(exc))
             continue
         indexed={r['location'] for r in index['resources']}
+        ids={r['id'] for r in index['resources']}
+        if len(ids)!=len(index['resources']) or len(indexed)!=len(index['resources']):
+            errors.append('duplicate inventory ID or location at '+root.name)
+        for row in index['resources']:
+            if set(row['dependencies'])-ids:
+                errors.append('unresolved inventory dependency at '+row['location'])
         actual={f.relative_to(root).as_posix() for f in paths if root in f.parents}
         if indexed!=actual:errors.append('inventory mismatch at '+root.name+': '+str(indexed^actual))
     skill=(SKILL/'SKILL.md').read_text()

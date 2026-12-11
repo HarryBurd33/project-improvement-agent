@@ -76,7 +76,7 @@
       "purpose": "Portfolio review PLAYBOOK.md",
       "kind": "instructions",
       "location": "PLAYBOOK.md",
-      "version": "1.14.0",
+      "version": "1.15.0",
       "input_contract": "Current manual request and applicable evidence; never inherited permission",
       "output_contract": "Bounded private review or honest partial record",
       "dependencies": [],
@@ -99,7 +99,7 @@
       "purpose": "Portfolio review SKILL.md",
       "kind": "instructions",
       "location": "SKILL.md",
-      "version": "1.14.0",
+      "version": "1.15.0",
       "input_contract": "Current manual request and applicable evidence; never inherited permission",
       "output_contract": "Bounded private review or honest partial record",
       "dependencies": [],
@@ -216,7 +216,7 @@
       "purpose": "Portfolio review assets/report.md",
       "kind": "instructions",
       "location": "assets/report.md",
-      "version": "1.6.0",
+      "version": "1.15.0",
       "input_contract": "Current manual request and applicable evidence; never inherited permission",
       "output_contract": "Bounded private review or honest partial record",
       "dependencies": [],
@@ -262,7 +262,7 @@
       "purpose": "Portfolio review references/comprehensive.md",
       "kind": "instructions",
       "location": "references/comprehensive.md",
-      "version": "1.6.0",
+      "version": "1.15.0",
       "input_contract": "Current manual request and applicable evidence; never inherited permission",
       "output_contract": "Bounded private review or honest partial record",
       "dependencies": [],
@@ -362,7 +362,7 @@
       "purpose": "Portfolio review references/state.md",
       "kind": "instructions",
       "location": "references/state.md",
-      "version": "1.8.0",
+      "version": "1.15.0",
       "input_contract": "Current manual request and applicable evidence; never inherited permission",
       "output_contract": "Bounded private review or honest partial record",
       "dependencies": [],
@@ -410,7 +410,7 @@
       "purpose": "Portfolio review scripts/portfolio.py",
       "kind": "script",
       "location": "scripts/portfolio.py",
-      "version": "1.8.0",
+      "version": "1.15.0",
       "input_contract": "Current manual request and applicable evidence; never inherited permission",
       "output_contract": "Bounded private review or honest partial record",
       "dependencies": [],
@@ -433,7 +433,7 @@
       "purpose": "Inventory of reusable resources",
       "kind": "instructions",
       "location": "toolbox/index.json",
-      "version": "1.7.1",
+      "version": "1.15.0",
       "input_contract": "Current manual request and applicable evidence; never inherited permission",
       "output_contract": "Bounded private review or honest partial record",
       "dependencies": [],
@@ -601,6 +601,29 @@
       },
       "replaces": null,
       "reuse_decision": "Extend the existing offline replay with small inspected early-source profiles; preserve current walker/reader bytes and modern fingerprints"
+    },
+    {
+      "id": "listing-coverage",
+      "purpose": "Reconcile paginated scope and unique item decisions",
+      "kind": "tool",
+      "location": "scripts/check_coverage.py",
+      "version": "1.15.0",
+      "input_contract": "Private listing ledger",
+      "output_contract": "Declared gaps and counts, no source writes",
+      "dependencies": [],
+      "status": "validated",
+      "used_by": [
+        "step-01",
+        "check-01"
+      ],
+      "validation": {
+        "method": "CLI and negative reconciliation tests",
+        "evidence": [
+          "references/comprehensive.md"
+        ]
+      },
+      "replaces": null,
+      "reuse_decision": "Supplement portfolio state with a read-only check across source pages and item boundaries"
     }
   ]
 }

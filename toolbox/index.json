@@ -122,7 +122,7 @@
       "purpose": "Reusable release README.md",
       "kind": "reference",
       "location": "README.md",
-      "version": "1.14.0",
+      "version": "1.15.0",
       "input_contract": "Current authorized manual request or documented fixture inputs; no saved permission",
       "output_contract": "Reusable manual agent, discriminating validation or documented evidence; private data excluded",
       "dependencies": [],
@@ -168,7 +168,7 @@
       "purpose": "Reusable release docs/validation.md",
       "kind": "reference",
       "location": "docs/validation.md",
-      "version": "1.14.0",
+      "version": "1.15.0",
       "input_contract": "Current authorized manual request or documented fixture inputs; no saved permission",
       "output_contract": "Reusable manual agent, discriminating validation or documented evidence; private data excluded",
       "dependencies": [],
@@ -237,7 +237,7 @@
       "purpose": "Reusable release scripts/validate.py",
       "kind": "script",
       "location": "scripts/validate.py",
-      "version": "1.14.0",
+      "version": "1.15.0",
       "input_contract": "Current authorized manual request or documented fixture inputs; no saved permission",
       "output_contract": "Reusable manual agent, discriminating validation or documented evidence; private data excluded",
       "dependencies": [],
@@ -329,7 +329,7 @@
       "purpose": "Reusable release skills/project-improvement-agent/PLAYBOOK.md",
       "kind": "reference",
       "location": "skills/project-improvement-agent/PLAYBOOK.md",
-      "version": "1.14.0",
+      "version": "1.15.0",
       "input_contract": "Current authorized manual request or documented fixture inputs; no saved permission",
       "output_contract": "Reusable manual agent, discriminating validation or documented evidence; private data excluded",
       "dependencies": [],
@@ -352,7 +352,7 @@
       "purpose": "Reusable release skills/project-improvement-agent/SKILL.md",
       "kind": "reference",
       "location": "skills/project-improvement-agent/SKILL.md",
-      "version": "1.14.0",
+      "version": "1.15.0",
       "input_contract": "Current authorized manual request or documented fixture inputs; no saved permission",
       "output_contract": "Reusable manual agent, discriminating validation or documented evidence; private data excluded",
       "dependencies": [],
@@ -469,7 +469,7 @@
       "purpose": "Reusable release skills/project-improvement-agent/assets/report.md",
       "kind": "reference",
       "location": "skills/project-improvement-agent/assets/report.md",
-      "version": "1.6.0",
+      "version": "1.15.0",
       "input_contract": "Current authorized manual request or documented fixture inputs; no saved permission",
       "output_contract": "Reusable manual agent, discriminating validation or documented evidence; private data excluded",
       "dependencies": [],
@@ -515,7 +515,7 @@
       "purpose": "Reusable release skills/project-improvement-agent/references/comprehensive.md",
       "kind": "reference",
       "location": "skills/project-improvement-agent/references/comprehensive.md",
-      "version": "1.6.0",
+      "version": "1.15.0",
       "input_contract": "Current authorized manual request or documented fixture inputs; no saved permission",
       "output_contract": "Reusable manual agent, discriminating validation or documented evidence; private data excluded",
       "dependencies": [],
@@ -615,7 +615,7 @@
       "purpose": "Reusable release skills/project-improvement-agent/references/state.md",
       "kind": "reference",
       "location": "skills/project-improvement-agent/references/state.md",
-      "version": "1.8.0",
+      "version": "1.15.0",
       "input_contract": "Current authorized manual request or documented fixture inputs; no saved permission",
       "output_contract": "Reusable manual agent, discriminating validation or documented evidence; private data excluded",
       "dependencies": [],
@@ -663,7 +663,7 @@
       "purpose": "Reusable release skills/project-improvement-agent/scripts/portfolio.py",
       "kind": "script",
       "location": "skills/project-improvement-agent/scripts/portfolio.py",
-      "version": "1.8.0",
+      "version": "1.15.0",
       "input_contract": "Current authorized manual request or documented fixture inputs; no saved permission",
       "output_contract": "Reusable manual agent, discriminating validation or documented evidence; private data excluded",
       "dependencies": [],
@@ -686,7 +686,7 @@
       "purpose": "Reusable release skills/project-improvement-agent/toolbox/index.json",
       "kind": "reference",
       "location": "skills/project-improvement-agent/toolbox/index.json",
-      "version": "1.7.1",
+      "version": "1.15.0",
       "input_contract": "Current authorized manual request or documented fixture inputs; no saved permission",
       "output_contract": "Reusable manual agent, discriminating validation or documented evidence; private data excluded",
       "dependencies": [],
@@ -732,7 +732,7 @@
       "purpose": "Reusable release tests/test_comprehensive.py",
       "kind": "script",
       "location": "tests/test_comprehensive.py",
-      "version": "1.6.0",
+      "version": "1.15.0",
       "input_contract": "Current authorized manual request or documented fixture inputs; no saved permission",
       "output_contract": "Reusable manual agent, discriminating validation or documented evidence; private data excluded",
       "dependencies": [],
@@ -851,7 +851,7 @@
       "purpose": "Reusable release tests/test_validation.py",
       "kind": "script",
       "location": "tests/test_validation.py",
-      "version": "1.6.0",
+      "version": "1.15.0",
       "input_contract": "Current authorized manual request or documented fixture inputs; no saved permission",
       "output_contract": "Reusable manual agent, discriminating validation or documented evidence; private data excluded",
       "dependencies": [],
@@ -874,7 +874,7 @@
       "purpose": "Reusable release toolbox/index.json",
       "kind": "reference",
       "location": "toolbox/index.json",
-      "version": "1.7.1",
+      "version": "1.15.0",
       "input_contract": "Current authorized manual request or documented fixture inputs; no saved permission",
       "output_contract": "Reusable manual agent, discriminating validation or documented evidence; private data excluded",
       "dependencies": [],
@@ -1183,6 +1183,54 @@
       },
       "replaces": null,
       "reuse_decision": "Reuse portable genuine producer evidence; Git reconstruction test independently binds the explicit preview pair"
+    },
+    {
+      "id": "listing-coverage",
+      "purpose": "Reconcile paginated scope and unique item decisions",
+      "kind": "tool",
+      "location": "skills/project-improvement-agent/scripts/check_coverage.py",
+      "version": "1.15.0",
+      "input_contract": "Private listing ledger",
+      "output_contract": "Declared gaps and counts, no source writes",
+      "dependencies": [],
+      "status": "validated",
+      "used_by": [
+        "step-01",
+        "check-01"
+      ],
+      "validation": {
+        "method": "CLI and negative reconciliation tests",
+        "evidence": [
+          "skills/project-improvement-agent/references/comprehensive.md"
+        ]
+      },
+      "replaces": null,
+      "reuse_decision": "Supplement portfolio state with a read-only check across source pages and item boundaries"
+    },
+    {
+      "id": "listing-coverage-tests",
+      "purpose": "Exercise page chains and review holds",
+      "kind": "code",
+      "location": "tests/test_coverage.py",
+      "version": "1.15.0",
+      "input_contract": "Synthetic fixtures only",
+      "output_contract": "Declared gaps and counts, no source writes",
+      "dependencies": [
+        "listing-coverage"
+      ],
+      "status": "validated",
+      "used_by": [
+        "step-01",
+        "check-01"
+      ],
+      "validation": {
+        "method": "CLI and negative reconciliation tests",
+        "evidence": [
+          "skills/project-improvement-agent/references/comprehensive.md"
+        ]
+      },
+      "replaces": null,
+      "reuse_decision": "Supplement portfolio state with a read-only check across source pages and item boundaries"
     }
   ]
 }
