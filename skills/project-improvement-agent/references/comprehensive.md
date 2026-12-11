@@ -17,3 +17,60 @@ Every review must satisfy the PLAYBOOK type facets with actual evidence. Store q
 Completion is relative to the **discovered, accessible inventory and recorded source/evidence dates**. `depth_complete_for_discovered` is false if any inventoried/blocked/recheck project remains. Even if true, partial/blocked source discovery and uncertain associations remain explicit. There is no percentage of an unknown portfolio, and an empty inventory does not establish completion. Do not claim a current full review until required source observations and depth checks were actually completed under the run contract. A bounded pilot or fixture run is never a portfolio audit.
 
 At a time/action/call/material limit, stop new reads; `finish` still accepts an honest partial report with specific next action and verification. Start a subsequent manual run without resetting the inventory. After a crash, inspect active run, counters, state checksum, source effects and exact owner token. Resume only under current authorization. Do not steal or auto-expire claims, retry uncertain external actions, or restore older decisions from `previous.json` without reconciliation.
+
+## Reconcile every listed chat and project
+
+When the request covers all chats or a whole portfolio, keep a private page ledger
+in the current run directory alongside the existing state. Define the expected
+sources before paging. Include active and archived listings for each applicable
+host, the project index and any separate project listings. Extend the plan when
+new project IDs require separate calls. Record a provider gap if a scope cannot
+be enumerated. A global recent page cannot stand in for these sources.
+
+Use a namespaced ID (provider, host where applicable, object type, native ID).
+A chat seen in several listings has one review row. Keep different projects with
+the same title separate. Record pages in returned order, including empty pages.
+Use the same opaque cursor or its consistent private digest on adjacent pages.
+Keep actual resume cursors in the private run record. A missing end marker,
+truncation or failed call leaves a gap. Never fabricate a terminal page.
+
+The optional offline [coverage checker](../scripts/check_coverage.py) reads
+a UTF-8 JSON file. The example has one held chat and an unobserved archive.
+
+```json
+{
+  "schema_version": 1,
+  "expected_sources": ["active", "archive"],
+  "sources": {
+    "active": {"pages": [
+      {"cursor": null, "more": true, "next": "p2", "ids": []},
+      {"cursor": "p2", "more": false, "next": null, "ids": ["host:chat:7"]}
+    ]},
+    "archive": {"pages": [], "gap": "Archive listing unavailable"}
+  },
+  "items": [
+    {"id": "host:chat:7", "stage": "partial", "decision": "uncertain",
+     "reason": "The final draft is an unread attachment.",
+     "evidence": ["user message 3"], "unread": ["attachment on message 3"]}
+  ]
+}
+```
+
+Use `listed` or `blocked` with empty evidence when no content was inspected.
+Use `partial` for excerpts, unread turns, omitted attachments or incomplete
+facets. Include evidence pointers for partial and inspected work. Every open
+row requires an unread boundary and an uncertain hold. Use `inspected` only
+after the requested boundary is examined. Choose `no_change`, `candidate` or
+`uncertain` for inspected rows, with the reason for each. A candidate can be
+handed off separately. It conveys no permission. Record blockers and progress
+in the existing portfolio state. Keep decision history there.
+
+Run `python3 scripts/check_coverage.py /private/run/coverage.json` from the
+skill. Exit 2 means malformed input and 3 means gaps. Exit 0 only reconciles
+the declared nonempty listing and content boundaries. It cannot authenticate
+provider responses, identify an omitted source in the original plan, validate
+a judgment, or prove all account work was seen. Inspect the plan independently
+and check depth, prior holds and source freshness before reporting results.
+Retain a private per-item index with verified links, exact reason for no change
+or uncertainty, and the next discriminating check. Keep unread work separate
+from a decision that improvement would have little value.

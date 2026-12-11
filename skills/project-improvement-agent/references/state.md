@@ -53,3 +53,17 @@ Material accounting follows PLAYBOOK.md: count distinct reviewed project evidenc
 
 
 Broad/comprehensive finding `effort` is a workload estimate. Optional `model`, `reasoning_effort` and `destination` are copied exactly when they are nonempty strings. Omitted routing renders Unknown (not supplied), and an empty or invalid supplied value renders Unknown (invalid supplied value). Focused action `effort` retains its existing reasoning-setting meaning. Reports read state without editing it. The copyable block contains dependencies and all seven prompt fields, with a fence longer than embedded backtick runs.
+
+## Preserving decisions across reviews
+
+Use stable material IDs and original turn locations for decisions, even when
+rereading the same turn in a new run. A regenerated evidence ID for the same
+user message cannot lift a hold. A change to a hold or reduction in required
+delivery layers needs a new user decision with a reason. Omitting required
+layers on refresh preserves the prior requirements. Correction links survive
+refresh. Removing or duplicating evidence cannot reopen a rejected finding.
+
+Record each frozen check with a unique ID. Read outstanding checks separately
+from historical depth at the recorded evidence dates. A changed material can
+invalidate assessment without erasing an explicit blocker. Reinspect affected
+evidence and resolve the blocker independently.

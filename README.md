@@ -117,3 +117,16 @@ Version 1.12.0 adds a bounded read-only inspector for committed evidence from ex
 Version 1.13.0 extends the offline inspector to exact tagged v1.6.0, v1.7.0 and v1.8.0 source pairs. Compatibility profiles preserve their original reader versions, page-reset behavior and missing view field. Matching bytes provide a compatible source reference while the original package identity remains unverified.
 
 Version 1.14.0 adds one exact pre-release source pair to offline committed-evidence inspection. It enforces that producer's historical 128 MiB collection ceiling and labels compatibility without inventing a release or package identity. Released profiles and the current collection helpers remain unchanged. See the [saved procedure](skills/project-improvement-agent/PLAYBOOK.md#inspect-the-explicitly-selected-pre-release-pair).
+
+## Checking a portfolio review in 1.15.0
+
+For an all-chat request, follow the [page reconciliation procedure](skills/project-improvement-agent/references/comprehensive.md#reconcile-every-listed-chat-and-project).
+The offline checker compares declared sources and paginated IDs against item
+decisions. It reports unobserved archives, dropped rows, overlap and unread
+boundaries without fetching conversations or writing to the portfolio.
+
+Use `$project-improvement-agent comprehensive` to assess deliverables across
+projects. Use `$improve-system` separately for recurring problems with how
+Codex works. When both apply, pass only relevant source pointers, the scope,
+prior decisions and open questions to the second review. Neither skill needs
+the other installed. Recheck current authorization before a separate change.

@@ -246,3 +246,15 @@ All 174 local tests passed on Python 3.9.6 (43.044 seconds) and 3.15.0 (43.748 s
 Parent-owned native comparison recovered the known 2723 retained items, including 20 user items, from 160 committed probes with 48 metadata rows and 17 closed scopes plus an incomplete next scope. Every ordered retained row matched the independently archived projection; original input bytes remained unchanged. Four existing archived inspections and an existing 1.11 witness check also passed. This is committed observation evidence, not original completion, deadline compliance or an atomic provider snapshot.
 
 The 49-file inventory/link check and the 25-file skill ready audit passed. Current walker and reader bytes remain unchanged. Generated-agent reuse, final independent behavioral acceptance, active installation and remote delivery are separate gates; this construction record does not claim those outcomes.
+
+## 1.15.0 review integrity
+
+Use `python3 -B -m unittest discover -s tests -v` and `python3 scripts/validate.py`.
+The coverage tests exercise empty nonterminal pages, overlapping project and
+global IDs, conflicting cursors, unobserved sources, omitted or repeated rows,
+open holds, empty scope and read-only CLI operation. State regressions exercise
+stale assessments, decision replay and previously required delivery evidence.
+The release gate checks unexpected paths in a Git index, relative link escape,
+duplicate resources and unresolved dependencies. Without an index, explicitly
+compare the distribution with the reviewed release tree. Synthetic evidence
+does not establish provider completeness or improved decisions in future runs.

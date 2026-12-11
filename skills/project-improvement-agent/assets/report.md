@@ -42,3 +42,11 @@ Use the generated supported-receipt evidence section and save the hash-bound cla
 ## Intake and post-run evidence
 
 Identify the pre-evidence scope/criteria record and whether actual trace order was checked, independently classified, or remains unverified. Do not report late criteria as pre-evidence. The [session workflow](../references/session.md) can produce a final report bundle only after the audit trace completes. Keep its generated execution facts distinct from narrative semantic review, preserve unknowns and record `not_checked` when ordering evidence is absent.
+
+## All-chat and project index
+
+For each unique ID include a private link, examined boundary, evidence pointer,
+decision and reason. Mark uncertain items unchanged with a next check. Separate
+source gaps, unread items and known no-change decisions. For gaps, retain the
+last accepted page and next query. Compare the declared plan, actual pages,
+unique IDs and review rows with the [coverage procedure](../references/comprehensive.md).

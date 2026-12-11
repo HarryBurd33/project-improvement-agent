@@ -1,4 +1,4 @@
-# Portfolio review playbook — 1.14.0
+# Portfolio review playbook — 1.15.0
 
 ## Inputs, authority, limits
 
@@ -17,6 +17,8 @@ Read the current request and governing instructions, then save an explicit intak
 ## step-01 — Discover and connect
 
 Inspect the private store before any new inventory. Discover source families and probe their actual access. Track each source's stable provider/scope key, searched scope, observation time, access result, cursor, complete/partial/blocked/unknown discovery and limits. Complete means a supported bounded scope was exhaustively listed, not every account/source is known. If no global listing or cursor exists, retain search terms/date bounds and the next query; never invent pagination.
+
+For all-chat requests, use the [page and decision reconciliation procedure](references/comprehensive.md#reconcile-every-listed-chat-and-project).
 
 Use stable native project IDs, repository URLs, document IDs and canonical local paths. A title match is only a possible association. Merge duplicates only with shared native identity, explicit file references, verified repository identity or matching purpose plus supporting content. Preserve aliases and source IDs; record uncertain links separately with evidence. Copies of material are aliases when identity/provenance proves it; an equal content hash alone does not prove two projects are one. Do not merge writing/coursework into software projects just because they share a directory.
 
