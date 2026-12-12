@@ -76,7 +76,7 @@
       "purpose": "Portfolio review PLAYBOOK.md",
       "kind": "instructions",
       "location": "PLAYBOOK.md",
-      "version": "1.15.0",
+      "version": "1.16.0",
       "input_contract": "Current manual request and applicable evidence; never inherited permission",
       "output_contract": "Bounded private review or honest partial record",
       "dependencies": [],
@@ -99,7 +99,7 @@
       "purpose": "Portfolio review SKILL.md",
       "kind": "instructions",
       "location": "SKILL.md",
-      "version": "1.15.0",
+      "version": "1.16.0",
       "input_contract": "Current manual request and applicable evidence; never inherited permission",
       "output_contract": "Bounded private review or honest partial record",
       "dependencies": [],
@@ -262,7 +262,7 @@
       "purpose": "Portfolio review references/comprehensive.md",
       "kind": "instructions",
       "location": "references/comprehensive.md",
-      "version": "1.15.0",
+      "version": "1.16.0",
       "input_contract": "Current manual request and applicable evidence; never inherited permission",
       "output_contract": "Bounded private review or honest partial record",
       "dependencies": [],
@@ -433,7 +433,7 @@
       "purpose": "Inventory of reusable resources",
       "kind": "instructions",
       "location": "toolbox/index.json",
-      "version": "1.15.0",
+      "version": "1.16.0",
       "input_contract": "Current manual request and applicable evidence; never inherited permission",
       "output_contract": "Bounded private review or honest partial record",
       "dependencies": [],
@@ -624,6 +624,31 @@
       },
       "replaces": null,
       "reuse_decision": "Supplement portfolio state with a read-only check across source pages and item boundaries"
+    },
+    {
+      "id": "export-comparison",
+      "purpose": "Compare private export IDs with scoped conversation listings",
+      "kind": "tool",
+      "location": "scripts/check_export.py",
+      "version": "1.16.0",
+      "input_contract": "Private coverage ledger and designated ZIP or JSON parts",
+      "output_contract": "Private identifier differences and counts",
+      "dependencies": [
+        "listing-coverage"
+      ],
+      "status": "validated",
+      "used_by": [
+        "step-01",
+        "check-01"
+      ],
+      "validation": {
+        "method": "Offline ZIP, JSON and private-output regression checks",
+        "evidence": [
+          "references/comprehensive.md"
+        ]
+      },
+      "replaces": null,
+      "reuse_decision": "Keep export parsing separate from review decisions and reuse the coverage ledger contract"
     }
   ]
 }

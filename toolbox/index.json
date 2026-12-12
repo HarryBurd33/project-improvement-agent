@@ -122,7 +122,7 @@
       "purpose": "Reusable release README.md",
       "kind": "reference",
       "location": "README.md",
-      "version": "1.15.0",
+      "version": "1.16.0",
       "input_contract": "Current authorized manual request or documented fixture inputs; no saved permission",
       "output_contract": "Reusable manual agent, discriminating validation or documented evidence; private data excluded",
       "dependencies": [],
@@ -168,7 +168,7 @@
       "purpose": "Reusable release docs/validation.md",
       "kind": "reference",
       "location": "docs/validation.md",
-      "version": "1.15.0",
+      "version": "1.16.0",
       "input_contract": "Current authorized manual request or documented fixture inputs; no saved permission",
       "output_contract": "Reusable manual agent, discriminating validation or documented evidence; private data excluded",
       "dependencies": [],
@@ -329,7 +329,7 @@
       "purpose": "Reusable release skills/project-improvement-agent/PLAYBOOK.md",
       "kind": "reference",
       "location": "skills/project-improvement-agent/PLAYBOOK.md",
-      "version": "1.15.0",
+      "version": "1.16.0",
       "input_contract": "Current authorized manual request or documented fixture inputs; no saved permission",
       "output_contract": "Reusable manual agent, discriminating validation or documented evidence; private data excluded",
       "dependencies": [],
@@ -352,7 +352,7 @@
       "purpose": "Reusable release skills/project-improvement-agent/SKILL.md",
       "kind": "reference",
       "location": "skills/project-improvement-agent/SKILL.md",
-      "version": "1.15.0",
+      "version": "1.16.0",
       "input_contract": "Current authorized manual request or documented fixture inputs; no saved permission",
       "output_contract": "Reusable manual agent, discriminating validation or documented evidence; private data excluded",
       "dependencies": [],
@@ -515,7 +515,7 @@
       "purpose": "Reusable release skills/project-improvement-agent/references/comprehensive.md",
       "kind": "reference",
       "location": "skills/project-improvement-agent/references/comprehensive.md",
-      "version": "1.15.0",
+      "version": "1.16.0",
       "input_contract": "Current authorized manual request or documented fixture inputs; no saved permission",
       "output_contract": "Reusable manual agent, discriminating validation or documented evidence; private data excluded",
       "dependencies": [],
@@ -686,7 +686,7 @@
       "purpose": "Reusable release skills/project-improvement-agent/toolbox/index.json",
       "kind": "reference",
       "location": "skills/project-improvement-agent/toolbox/index.json",
-      "version": "1.15.0",
+      "version": "1.16.0",
       "input_contract": "Current authorized manual request or documented fixture inputs; no saved permission",
       "output_contract": "Reusable manual agent, discriminating validation or documented evidence; private data excluded",
       "dependencies": [],
@@ -874,7 +874,7 @@
       "purpose": "Reusable release toolbox/index.json",
       "kind": "reference",
       "location": "toolbox/index.json",
-      "version": "1.15.0",
+      "version": "1.16.0",
       "input_contract": "Current authorized manual request or documented fixture inputs; no saved permission",
       "output_contract": "Reusable manual agent, discriminating validation or documented evidence; private data excluded",
       "dependencies": [],
@@ -1231,6 +1231,56 @@
       },
       "replaces": null,
       "reuse_decision": "Supplement portfolio state with a read-only check across source pages and item boundaries"
+    },
+    {
+      "id": "export-comparison",
+      "purpose": "Compare private export IDs with scoped conversation listings",
+      "kind": "tool",
+      "location": "skills/project-improvement-agent/scripts/check_export.py",
+      "version": "1.16.0",
+      "input_contract": "Private coverage ledger and designated ZIP or JSON parts",
+      "output_contract": "Private identifier differences and counts",
+      "dependencies": [
+        "listing-coverage"
+      ],
+      "status": "validated",
+      "used_by": [
+        "step-01",
+        "check-01"
+      ],
+      "validation": {
+        "method": "Offline ZIP, JSON and private-output regression checks",
+        "evidence": [
+          "skills/project-improvement-agent/references/comprehensive.md"
+        ]
+      },
+      "replaces": null,
+      "reuse_decision": "Keep export parsing separate from review decisions and reuse the coverage ledger contract"
+    },
+    {
+      "id": "export-comparison-tests",
+      "purpose": "Exercise export comparison boundaries",
+      "kind": "code",
+      "location": "tests/test_export.py",
+      "version": "1.16.0",
+      "input_contract": "Synthetic fixtures only",
+      "output_contract": "Private identifier differences and counts",
+      "dependencies": [
+        "export-comparison"
+      ],
+      "status": "validated",
+      "used_by": [
+        "step-01",
+        "check-01"
+      ],
+      "validation": {
+        "method": "Offline ZIP, JSON and private-output regression checks",
+        "evidence": [
+          "skills/project-improvement-agent/references/comprehensive.md"
+        ]
+      },
+      "replaces": null,
+      "reuse_decision": "Keep export parsing separate from review decisions and reuse the coverage ledger contract"
     }
   ]
 }

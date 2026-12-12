@@ -258,3 +258,7 @@ The release gate checks unexpected paths in a Git index, relative link escape,
 duplicate resources and unresolved dependencies. Without an index, explicitly
 compare the distribution with the reviewed release tree. Synthetic evidence
 does not establish provider completeness or improved decisions in future runs.
+
+## 1.16.0 export checks
+
+The [offline fixtures](../tests/test_export.py) use invented identifiers and messages to exercise ZIP and JSON comparison, namespace separation, malformed inputs, privacy and open coverage boundaries. Run `python3 -B -m unittest discover -s tests -p test_export.py -v`. A passing fixture suite establishes behavior for the covered layouts. Actual export formats, attachments, private conversation meaning and account completeness require separate checks.

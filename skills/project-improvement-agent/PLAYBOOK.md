@@ -1,4 +1,4 @@
-# Portfolio review playbook — 1.15.0
+# Portfolio review playbook — 1.16.0
 
 ## Inputs, authority, limits
 
@@ -207,3 +207,7 @@ A retained preview was refused despite sharing an internal version with a releas
 After current intake and ownership checks, follow the supported-source registry and run `python3 scripts/inspect_history.py --run /private/saved-walk` from the installed skill directory. Keep the original directory quiescent and private; this command never resumes collection. Expect `producer.compatibility` to be `explicit_prerelease`, an empty compatible-release-tags list and original-package identity `unverified`. No released commit is inferred. Confirm the saved collection plan is at most 134217728 bytes; a larger plan refuses even when its hashes were consistently rebound. Original completion, deadline and pending outcomes stay unverified.
 
 For changed-input reuse, inspect a second independently saved exact-pair fixture with a different stop boundary. Compare retained counts, partial cursor and closed/unreached scopes against its separate expected evidence; do not copy the first result. Repeat inspection and compare original file hashes and provider logs before/after. A synthetic at-cap pause/resume exercise retained one then two items, while a released-source plan above that cap remained supported. A refused artifact is never repaired or relabeled by inspection.
+
+## Local export reconciliation
+
+For an explicitly supplied conversation export, follow [the offline comparison](references/comprehensive.md#compare-a-supplied-chatgpt-export). Preserve earlier listing and review gaps. Inspect relevant original messages separately, starting with the most recent work when requested.

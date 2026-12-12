@@ -130,3 +130,7 @@ projects. Use `$improve-system` separately for recurring problems with how
 Codex works. When both apply, pass only relevant source pointers, the scope,
 prior decisions and open questions to the second review. Neither skill needs
 the other installed. Recheck current authorization before a separate change.
+
+## Checking an export in 1.16.0
+
+When connected history is incomplete, compare a user-supplied ChatGPT ZIP or JSON parts with the private review ledger. The [offline comparison guide](skills/project-improvement-agent/references/comprehensive.md#compare-a-supplied-chatgpt-export) explains the input limits, ID sets and remaining review steps. The checker uses the Python standard library, prints no message text and never modifies the ledger. It cannot grant access to an account or establish that a conversation was reviewed.
