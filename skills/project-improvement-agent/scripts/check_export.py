@@ -180,14 +180,175 @@ def inventory(path, prefix):
                      unread=len(checked['unread']), uncertain=len(checked['uncertain']))
 
 
-class Export:
+FILE_ID = re.compile(r'file[-_][a-zA-Z0-9_-]{1,96}')
+MEDIA = re.compile(r'(?:file-service|sediment)://(file[-_][a-zA-Z0-9_-]{1,96})')
+
+
+def selected_path(mapping, leaf):
+    """Check every parent chain in linear time, even detached cycles."""
+    if not isinstance(leaf, str) or not leaf or leaf not in mapping:
+        return None
+    roots = 0
+    for key, node in mapping.items():
+        if not key or 'parent' not in node or node.get('id', key) != key:
+            return None
+        parent = node['parent']
+        if parent is None:
+            roots += 1
+        elif not isinstance(parent, str) or parent not in mapping:
+            return None
+    if roots != 1:
+        return None
+    complete = set()
+    result = None
+    for start in (leaf, *mapping):
+        if start in complete:
+            continue
+        chain = set()
+        while start is not None and start not in complete:
+            if start in chain:
+                return None
+            chain.add(start)
+            start = mapping[start]['parent']
+        if result is None:
+            result = chain
+        complete.update(chain)
+    return result
+
+
+def directory_entries(archive):
+    """Only count unambiguous, ordinary sibling entries. Never open attachments."""
+    entries = {}
+    for item in archive.infolist():
+        name = item.orig_filename
+        if not name.endswith('.dat') or not FILE_ID.fullmatch(name.rsplit('/', 1)[-1][:-4]):
+            continue
+        regular = (not item.flag_bits & 1 and item.file_size > 0
+                   and item.compress_type in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)
+                   and stat.S_IFMT(item.external_attr >> 16) in (0, stat.S_IFREG))
+        entries[name] = bool(name not in entries and regular)
+    return entries
+
+
+def classify_message(message, totals, references):
+    """Return True for unsupported visible content. Skip non-dialogue records."""
+    if message is None:
+        return False
+    author = message.get('author')
+    if not isinstance(author, dict) or not isinstance(author.get('role'), str):
+        return True
+    role = author['role']
+    if role not in ('user', 'assistant') or message.get('recipient') not in (None, 'all'):
+        return False
+    meta = message.get('metadata')
+    if meta is None:
+        meta = {}
+    if not isinstance(meta, dict):
+        return True
+    if meta.get('is_visually_hidden_from_conversation') or message.get('channel') not in (None, 'final'):
+        return False
+    content = message.get('content')
+    if not isinstance(content, dict):
+        return True
+    kind = content.get('content_type')
+    if kind in ('thoughts', 'reasoning_recap'):
+        return False
+    if kind not in ('text', 'multimodal_text') or not isinstance(content.get('parts'), list):
+        return True
+    totals[role] += 1
+    text = False
+    unknown = False
+    for part in content['parts']:
+        if isinstance(part, str):
+            text |= bool(part.strip())
+        elif isinstance(part, dict) and part.get('content_type') == 'audio_transcription':
+            value = part.get('text')
+            if isinstance(value, str):
+                text |= bool(value.strip())
+            else:
+                unknown = True
+        elif isinstance(part, dict) and isinstance(part.get('asset_pointer'), str):
+            match = MEDIA.fullmatch(part['asset_pointer'])
+            if match:
+                references.add(match[1])
+            else:
+                unknown = True
+        else:
+            unknown = True
+    if text:
+        totals[role + '_text'] += 1
+    attachments = meta.get('attachments')
+    if attachments is not None:
+        if not isinstance(attachments, list):
+            return True
+        for attachment in attachments:
+            key = attachment.get('id') if isinstance(attachment, dict) else None
+            if isinstance(key, str) and FILE_ID.fullmatch(key):
+                references.add(key)
+            else:
+                unknown = True
+    return unknown
+
+
+def empty_totals():
+    return Counter(user=0, assistant=0, user_text=0, assistant_text=0)
+
+
+class BranchCheck:
+    """Keep only aggregate counts and sets of canonical conversation IDs."""
     def __init__(self):
+        self.selected, self.alternate = empty_totals(), empty_totals()
+        self.references = self.matches = 0
+        self.flags = {flag: set() for flag in (
+            'unresolved_path', 'with_alternates', 'no_selected_user_text',
+            'no_selected_assistant_text', 'with_references', 'unclassified_content',
+            'with_unmatched_references')}
+
+    def record(self, key, row, directory, folder):
+        mapping = row.get('mapping') or {}
+        path = selected_path(mapping, row.get('current_node'))
+        if path is None:
+            self.flags['unresolved_path'].add(key)
+            return
+        selected, alternate, references = empty_totals(), empty_totals(), set()
+        for node_id, node in mapping.items():
+            counts = selected if node_id in path else alternate
+            if classify_message(node.get('message'), counts, references):
+                self.flags['unclassified_content'].add(key)
+        self.selected.update(selected)
+        self.alternate.update(alternate)
+        if alternate['user'] or alternate['assistant']:
+            self.flags['with_alternates'].add(key)
+        for role in ('user', 'assistant'):
+            if not selected[role + '_text']:
+                self.flags['no_selected_' + role + '_text'].add(key)
+        if references:
+            self.flags['with_references'].add(key)
+            matches = sum(1 for ref in references if directory.get(folder + ref + '.dat'))
+            self.references += len(references)
+            self.matches += matches
+            if matches < len(references):
+                self.flags['with_unmatched_references'].add(key)
+
+    def report(self):
+        followup = set().union(*(v for k, v in self.flags.items() if k != 'with_alternates'))
+        return dict(selected=dict(self.selected), alternate=dict(self.alternate),
+                    reference_count=self.references, directory_matches=self.matches,
+                    unmatched_references=self.references - self.matches,
+                    needs_followup=sorted(followup),
+                    **{k: sorted(v) for k, v in self.flags.items()})
+
+
+
+class Export:
+    def __init__(self, inspect_branches=False):
+        self.branches = BranchCheck() if inspect_branches else None
         self.parts = set()
         self.ids = Counter()
         self.input_bytes = self.json_bytes = self.rows = 0
         self.missing_mapping = self.empty_mapping = self.message_nodes = self.missing_message = 0
 
-    def part(self, filename, size, raw):
+    def part(self, filename, size, raw, directory=None, folder=''):
         match = PART.fullmatch(filename)
         require(match, 'unsupported conversation part name')
         index = int(match[1]) if match[1] else None
@@ -204,10 +365,13 @@ class Export:
                 require(self.rows <= MAX_RECORDS, 'conversation row limit exceeded')
                 keys = {canonical(row[k]) for k in ('id', 'conversation_id') if row.get(k) is not None}
                 require(len(keys) == 1, 'missing or conflicting conversation IDs')
-                self.ids[keys.pop()] += 1
+                key = keys.pop()
+                self.ids[key] += 1
                 mapping = row.get('mapping')
                 if mapping is None:
                     self.missing_mapping += 1
+                    if self.branches:
+                        self.branches.flags['unresolved_path'].add(key)
                     continue
                 require(isinstance(mapping, dict), 'unsupported conversation mapping')
                 previous = self.message_nodes
@@ -220,6 +384,8 @@ class Export:
                         self.message_nodes += 1
                 if self.message_nodes == previous:
                     self.empty_mapping += 1
+                if self.branches:
+                    self.branches.record(key, row, directory or {}, folder)
 
     def add(self, path):
         with ordinary(path) as (raw, size):
@@ -231,6 +397,7 @@ class Export:
             bounded = BoundedDirectory(raw, size)
             with zipfile.ZipFile(bounded) as archive:
                 bounded.opening = False
+                directory = directory_entries(archive) if self.branches else None
                 found = False
                 for item in archive.infolist():
                     name = item.orig_filename
@@ -243,34 +410,37 @@ class Export:
                             and stat.S_IFMT(item.external_attr >> 16) in (0, stat.S_IFREG),
                             'unsupported ZIP conversation member')
                     with archive.open(item) as member:
-                        self.part(leaf, item.file_size, member)
+                        self.part(leaf, item.file_size, member, directory, name[:-len(leaf)])
                     found = True
                 require(found, 'no supported conversation parts in ZIP')
 
 
-def compare(ledger, paths, prefix='chatgpt:chat:'):
+def compare(ledger, paths, prefix='chatgpt:chat:', inspect_branches=False):
     require(isinstance(prefix, str) and re.fullmatch(r'[A-Za-z0-9_.:-]{1,127}:', prefix),
             'expected a namespace prefix ending in a colon')
     require(0 < len(paths) <= MAX_PARTS, 'invalid number of export files')
     ids, coverage = inventory(ledger, prefix)
-    export = Export()
+    export = Export(inspect_branches)
     for path in paths:
         export.add(path)
     seen = set(export.ids)
     missing = [] if None in export.parts else sorted(set(range(max(export.parts) + 1)) - export.parts)
     duplicates = sorted(key for key, count in export.ids.items() if count > 1)
     overlap, inventory_only, export_only = sorted(ids & seen), sorted(ids - seen), sorted(seen - ids)
-    return dict(schema_version=1, ledger_overall=coverage, inventory_unique=len(ids),
-                export_rows=export.rows, export_unique=len(seen), parts=len(export.parts),
-                missing_part_indices=missing, duplicate_export_ids=duplicates,
-                duplicate_export_sightings=export.rows - len(seen),
-                overlap=overlap, overlap_count=len(overlap), inventory_only=inventory_only,
-                inventory_only_count=len(inventory_only), export_only=export_only,
-                export_only_count=len(export_only), rows_without_mapping=export.missing_mapping,
-                rows_with_mapping_but_no_message_objects=export.empty_mapping,
-                nodes_without_message_field=export.missing_message, message_object_nodes=export.message_nodes,
-                scope='Declared pages and supplied parts only. Counts include all mapped branches and duplicate rows. '
-                      'No review, authorization, export completeness or final shard is established.')
+    report = dict(schema_version=1, ledger_overall=coverage, inventory_unique=len(ids),
+                  export_rows=export.rows, export_unique=len(seen), parts=len(export.parts),
+                  missing_part_indices=missing, duplicate_export_ids=duplicates,
+                  duplicate_export_sightings=export.rows - len(seen),
+                  overlap=overlap, overlap_count=len(overlap), inventory_only=inventory_only,
+                  inventory_only_count=len(inventory_only), export_only=export_only,
+                  export_only_count=len(export_only), rows_without_mapping=export.missing_mapping,
+                  rows_with_mapping_but_no_message_objects=export.empty_mapping,
+                  nodes_without_message_field=export.missing_message, message_object_nodes=export.message_nodes,
+                  scope='Declared pages and supplied parts only. Counts include all mapped branches and duplicate rows. '
+                        'No review, authorization, export completeness or final shard is established.')
+    if export.branches:
+        report['branch_check'] = export.branches.report()
+    return report
 
 
 class Parser(argparse.ArgumentParser):
@@ -283,9 +453,11 @@ def main():
     parser.add_argument('ledger', type=Path, help='private check_coverage.py ledger')
     parser.add_argument('exports', type=Path, nargs='+', help='ZIP, conversations.json or numbered JSON parts')
     parser.add_argument('--prefix', default='chatgpt:chat:', help='exact inventory namespace, default chatgpt:chat:')
+    parser.add_argument('--inspect-branches', action='store_true',
+                        help='count selected and alternate dialogue and flag unresolved text and attachments')
     args = parser.parse_args()
     try:
-        report = compare(args.ledger, args.exports, args.prefix)
+        report = compare(args.ledger, args.exports, args.prefix, args.inspect_branches)
     except Invalid as exc:
         print('Invalid input: ' + str(exc), file=sys.stderr)
         return 2
@@ -298,7 +470,8 @@ def main():
             report['missing_part_indices'] or report['duplicate_export_ids'] or
             report['rows_without_mapping'] or report['nodes_without_message_field'] or
             report['rows_with_mapping_but_no_message_objects'] or
-            report['ledger_overall']['source_gaps'])
+            report['ledger_overall']['source_gaps'] or
+            report.get('branch_check', {}).get('needs_followup'))
     return 3 if gaps else 0
 
 

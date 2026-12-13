@@ -64,6 +64,150 @@ class ExportTests(unittest.TestCase):
             self.assertEqual(result.stderr, '')
             return json.loads(result.stdout)
 
+    def tree(self, key):
+        def node(parent, role, text=SECRET, kind='text'):
+            return dict(parent=parent, message=dict(author=dict(role=role),
+                        content=dict(content_type=kind, parts=[text])))
+        return dict(id=key, current_node='answer', mapping={
+            'root': dict(parent=None, message=None),
+            'ask': node('root', 'user'), 'answer': node('ask', 'assistant'),
+            'branch': node('root', 'user'), 'idea': node('branch', 'assistant'),
+            'other': node('ask', 'assistant', kind='thoughts'),
+            'action': node('ask', 'tool'), 'invisible': node('root', 'system')})
+
+    def inspect(self, code, *rows):
+        self.write(self.ledger, ledger(*(r['id'] for r in rows)))
+        self.write(self.export, list(rows))
+        return self.cli(code, self.export, '--inspect-branches')['branch_check']
+
+    def test_branch_check_is_optional_and_excludes_nonconversation_nodes(self):
+        data = self.inspect(0, self.tree(A))
+        self.assertEqual(data['selected'], dict(user=1, assistant=1, user_text=1, assistant_text=1))
+        self.assertEqual(data['alternate'], data['selected'])
+        self.assertEqual(data['with_alternates'], [A])
+        self.assertEqual(data['needs_followup'], [])
+        self.assertNotIn('branch_check', self.cli(0, self.export))
+
+    def test_selected_branch_does_not_borrow_text_from_other_branches(self):
+        conversation = self.tree(A)
+        nodes = conversation['mapping']
+        nodes['ask']['message']['content']['parts'] = ['   ']
+        nodes['answer']['message']['metadata'] = dict(is_visually_hidden_from_conversation=True)
+        report = self.inspect(3, conversation)
+        self.assertEqual(report['selected']['user_text'], 0)
+        self.assertEqual(report['selected']['assistant'], 0)
+        self.assertEqual(report['no_selected_user_text'], [A])
+        self.assertEqual(report['no_selected_assistant_text'], [A])
+        self.assertEqual(report['needs_followup'], [A])
+
+    def test_bad_ancestry_has_no_invented_branch_counts(self):
+        for error in ('orphan', 'cycle', 'detached-cycle', 'multiple-roots', 'current', 'parent', 'id', 'empty'):
+            with self.subTest(error=error):
+                bad = self.tree(A)
+                nodes = bad['mapping']
+                if error == 'orphan':
+                    nodes['ask']['parent'] = 'missing'
+                elif error == 'cycle':
+                    nodes['ask']['parent'] = 'answer'
+                elif error == 'detached-cycle':
+                    nodes['branch']['parent'] = 'idea'
+                elif error == 'multiple-roots':
+                    nodes['idea']['parent'] = None
+                elif error == 'current':
+                    bad.pop('current_node')
+                elif error == 'parent':
+                    del nodes['ask']['parent']
+                elif error == 'id':
+                    nodes['answer']['id'] = 'ask'
+                else:
+                    bad['mapping'].clear()
+                report = self.inspect(3, bad, self.tree(B))
+                self.assertEqual(report['unresolved_path'], [A])
+                self.assertEqual(report['selected']['user'], 1)
+                self.assertEqual(report['with_alternates'], [B])
+
+    def test_upload_references_only_use_same_folder_directory_metadata(self):
+        ref = 'file-' + SECRET
+        tree = self.tree(A)
+        user = tree['mapping']['ask']['message']
+        user['metadata'] = dict(attachments=[dict(id=ref, name=SECRET, size=2)])
+        user['content']['parts'].append(dict(content_type='image_asset_pointer',
+                                           asset_pointer='sediment://' + ref))
+        tree['mapping']['idea']['message']['recipient'] = 'tool'
+        self.write(self.ledger, ledger(A))
+        for entry, count in [('folder/', 1), ('other/', 0), ('folder/../folder/', 0)]:
+            with zipfile.ZipFile(self.archive, 'w') as z:
+                z.writestr('folder/conversations-000.json', json.dumps([tree]))
+                z.writestr(entry + ref + '.dat', b'xx')
+            data = self.cli(3, '--inspect-branches', self.archive)['branch_check']
+            self.assertEqual(data['alternate']['assistant'], 0)
+            self.assertEqual(data['with_references'], [A])
+            self.assertEqual(data['reference_count'], 1)
+            self.assertEqual(data['directory_matches'], count)
+            self.assertEqual(data['unmatched_references'], 1-count)
+            self.assertEqual(data['needs_followup'], [A])
+        self.assertEqual(self.inspect(3, tree)['unmatched_references'], 1)
+
+    def test_branch_scan_handles_transcripts_and_unrecognized_media(self):
+        tree = self.tree(A)
+        content = tree['mapping']['ask']['message']['content']
+        content.update(content_type='multimodal_text', parts=[
+            dict(content_type='audio_transcription', text=SECRET), dict(content_type='unknown')])
+        data = self.inspect(3, tree)
+        self.assertEqual(data['selected']['user_text'], 1)
+        self.assertEqual(data['unclassified_content'], [A])
+        self.assertEqual(data['needs_followup'], [A])
+
+    def test_deep_linear_chain_does_not_need_recursive_traversal(self):
+        tree = self.tree(A)
+        for i in range(3000):
+            node = str(i)
+            tree['mapping'][node] = dict(parent=tree['current_node'], message=None)
+            tree['current_node'] = node
+        self.assertEqual(self.inspect(0, tree)['selected']['assistant_text'], 1)
+
+    def test_directory_check_never_opens_payloads_or_counts_ambiguous_entries(self):
+        ref = 'file-' + SECRET
+        tree = self.tree(A)
+        tree['mapping']['ask']['message']['metadata'] = dict(attachments=[dict(id=ref)])
+        self.write(self.ledger, ledger(A))
+        for kind in ('ordinary', 'duplicate', 'symlink', 'empty'):
+            with self.subTest(kind=kind):
+                with zipfile.ZipFile(self.archive, 'w') as z:
+                    z.writestr('conversations.json', json.dumps([tree]))
+                    item = zipfile.ZipInfo(ref + '.dat')
+                    if kind == 'symlink':
+                        item.external_attr = (stat.S_IFLNK | 0o777) << 16
+                    z.writestr(item, b'' if kind == 'empty' else b'bytes')
+                    if kind == 'duplicate':
+                        with self.assertWarns(UserWarning):
+                            z.writestr(ref + '.dat', b'other')
+                original = zipfile.ZipFile.open
+
+                def open_json_only(archive, info, *args, **kwargs):
+                    self.assertEqual(info.filename, 'conversations.json')
+                    return original(archive, info, *args, **kwargs)
+
+                with mock.patch.object(zipfile.ZipFile, 'open', open_json_only):
+                    report = export.compare(self.ledger, [self.archive], inspect_branches=True)
+                self.assertEqual(report['branch_check']['directory_matches'], int(kind == 'ordinary'))
+
+    def test_unresolved_rows_are_retained_without_mutating_legacy_results(self):
+        data = self.inspect(3, dict(id=A), self.tree(B))
+        self.assertEqual(data['unresolved_path'], [A])
+        self.assertEqual(data['needs_followup'], [A])
+        old = export.compare(self.ledger, [self.export])
+        new = export.compare(self.ledger, [self.export], inspect_branches=True)
+        self.assertEqual(old, {k: v for k, v in new.items() if k != 'branch_check'})
+
+    def test_hidden_and_nonfinal_alternatives_are_excluded(self):
+        tree = self.tree(A)
+        tree['mapping']['branch']['message']['metadata'] = dict(is_visually_hidden_from_conversation=True)
+        tree['mapping']['idea']['message']['channel'] = 'analysis'
+        data = self.inspect(0, tree)
+        self.assertEqual(data['with_alternates'], [])
+        self.assertEqual(sum(data['alternate'].values()), 0)
+
     def test_exact_match_is_not_a_review(self):
         data = self.cli(0, self.export)
         self.assertEqual(data['overlap'], [A, B])
