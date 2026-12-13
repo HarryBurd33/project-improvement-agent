@@ -1,4 +1,4 @@
-# Portfolio review playbook — 1.16.0
+# Portfolio review playbook — 1.17.0
 
 ## Inputs, authority, limits
 
@@ -210,4 +210,4 @@ For changed-input reuse, inspect a second independently saved exact-pair fixture
 
 ## Local export reconciliation
 
-For an explicitly supplied conversation export, follow [the offline comparison](references/comprehensive.md#compare-a-supplied-chatgpt-export). Preserve earlier listing and review gaps. Inspect relevant original messages separately, starting with the most recent work when requested.
+For an explicitly supplied conversation export, follow [the offline comparison](references/comprehensive.md#compare-a-supplied-chatgpt-export). Preserve earlier listing and review gaps. Use the optional branch check to find missing text, unsupported content and file references. Keep the selected parent chain separate from alternate replies. Revisit newer live turns and changed files first. Inspect relevant original messages separately, starting with the most recent work when requested.

@@ -88,3 +88,36 @@ Use one export per comparison. Supply its ZIP directly or name every available J
 Use ledger keys such as `chatgpt:chat:00000000-0000-4000-8000-000000000001`. Set `--prefix` only for a different known namespace. Matching uses normalized hyphenated UUIDs and never titles. Keep project and Codex keys separate. The report lists IDs found on both sides, IDs unique to each side, duplicate IDs, missing part indices and gaps in mapping data. Treat this output as sensitive. Node counts include alternate branches and repeated rows. They cannot establish which branch was active, whether attachments were available, or which messages were read.
 
 Exit 2 means invalid or unsupported input. Exit 3 means the comparison found differences, missing data or open listing boundaries. Exit 0 means the declared ID sets matched under these checks. A match never resolves unread decisions. The final shard and completeness of an account cannot be inferred. Reconcile conflicting versions by timestamp and original evidence. Preserve both observations, inspect the actual user requests and resulting work, and update the private coverage ledger separately. Re-run the coverage checker after review.
+
+### Inspect dialogue and file references
+
+```sh
+python3 -B scripts/check_export.py /private/run/coverage.json /private/run/export.zip --inspect-branches
+```
+
+The optional `branch_check` leaves the existing ID comparison intact. It follows
+`current_node` through explicit parent links and checks the remaining nodes for
+cycles, missing parents and multiple roots. It accepts parent-only mappings.
+Unresolved trees contribute no dialogue counts. Compare the selected branch with
+later live activity and preserve corrections. Review relevant alternatives
+separately without treating a discarded reply as a current decision.
+
+- `selected` and `alternate` count recognized user and assistant text or multimodal
+  messages. Their `*_text` fields count messages containing nonblank text or
+  a transcription. Hidden records, tools, reasoning, and messages directed to tools
+  are excluded. Counted messages may still need surrounding context or files.
+- `reference_count` counts recognized upload IDs once per conversation row across
+  both branches. A repeated row contributes again. Only an unambiguous, nonempty,
+  ordinary stored or deflated sibling named `<file-id>.dat` in the same ZIP folder
+  qualifies as a directory match. No payload is opened. JSON-only input provides
+  no directory evidence. A missing match may reflect another layout or format.
+- `needs_followup` lists conversation IDs with unresolved ancestry, no recognized
+  user or assistant text on the selected path, unsupported dialogue content or
+  file references. These findings also return exit 3. An image-only request can
+  be valid and still need review. Alternatives alone appear in `with_alternates`
+  and do not change the exit code. Check each relevant branch before closing it.
+
+The scan cannot determine whether a response is correct, whether a file is intact,
+whether a newer live version exists, or whether every content type was recognized.
+Keep these questions in the private ledger until the corresponding evidence has
+been examined. A clean count alone never promotes an item to inspected.
